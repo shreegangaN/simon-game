@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>🎮 Neon Simon Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg-1:#070814; --bg-2:#0c0d25;
+      --neon1:#22d3ee; --neon2:#a78bfa; --neon3:#ff71cf; --white:#f5f9ff; --muted:#9aa7c7;
+      --glass:rgba(255,255,255,.06); --glass-b:rgba(255,255,255,.14);
+      --radius:22px; --pad:18px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0; font-family:Outfit,system-ui; color:var(--white); background:
+      radial-gradient(1200px 1200px at 80% -10%, rgba(34,211,238,.22), transparent 60%),
+      radial-gradient(900px 900px at -10% 20%, rgba(167,139,250,.16), transparent 60%),
+      linear-gradient(180deg, var(--bg-1) 0%, #0b0d21 100%);
+      overflow-x:hidden; -webkit-font-smoothing:antialiased;
+    }
+    body::before{content:""; position:fixed; inset:-20vmax; z-index:-2; filter:blur(120px) saturate(140%); opacity:.22; animation:spin 26s linear infinite;
+      background:conic-gradient(from 0deg, #1d4ed8, var(--neon1), var(--neon3), var(--neon2), #1d4ed8);
+    }
+    @keyframes spin{to{transform:rotate(360deg)}}
+    body::after{content:""; position:fixed; inset:0; z-index:-1; opacity:.10; animation:drift 60s linear infinite;
+      background-image:radial-gradient(rgba(255,255,255,.18) 1px, transparent 1.2px), radial-gradient(rgba(255,255,255,.08) .8px, transparent 1px);
+      background-size: 24px 24px, 38px 38px;
+    }
+    @keyframes drift{to{background-position:1000px 600px, -800px -500px}}
+
+    .wrap{max-width:1000px; margin:0 auto; padding:26px}
+    header{display:flex; align-items:center; gap:14px; margin-bottom:18px}
+    .logo{font-weight:800; letter-spacing:.3px}
+    .logo span{background:linear-gradient(90deg,var(--neon1),var(--neon2),var(--neon3)); -webkit-background-clip:text; background-clip:text; color:transparent; text-shadow:0 0 18px rgba(34,211,238,.45)}
+
+    .hud{display:grid; grid-template-columns:1fr auto; gap:18px; align-items:center}
+    .panel{background:var(--glass); border:1px solid var(--glass-b); border-radius:var(--radius); box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.08)}
+    .score{display:flex; gap:14px; align-items:center; padding:var(--pad)}
+    .score .led{width:10px;height:10px;border-radius:50%;background:#ff6b6b; box-shadow:0 0 16px rgba(255,107,107,.6)}
+    .score .display{font-variant-numeric:tabular-nums; font-size:28px; letter-spacing:.06em; padding:6px 12px; border-radius:12px; background:linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.12)}
+    .controls{display:flex; gap:10px; padding:var(--pad)}
+    .btn{position:relative; isolation:isolate; border:none; padding:12px 16px; border-radius:14px; color:#071018; font-weight:700; cursor:pointer; overflow:hidden}
+    .btn.primary{background:linear-gradient(90deg,var(--neon1),var(--neon2)); box-shadow:0 10px 24px rgba(34,211,238,.25)}
+    .btn.ghost{background:transparent; color:var(--white); border:1px solid rgba(255,255,255,.18)}
+    .btn::before{content:""; position:absolute; inset:0; transform:translateX(-100%); background:linear-gradient(90deg, transparent, rgba(255,255,255,.5), transparent); mix-blend-mode:screen; transition:transform .6s}
+    .btn:hover::before{transform:translateX(100%)}
+    .toggle{display:flex; align-items:center; gap:8px}
+
+    .board{margin-top:18px; display:grid; gap:18px; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr}
+    .pad{position:relative; height:210px; border-radius:24px; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border:1px solid var(--glass-b); box-shadow:0 15px 26px rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.06); cursor:pointer; outline:none}
+    .pad:focus-visible{box-shadow:0 0 0 4px rgba(34,211,238,.35)}
+    .pad::after{content:""; position:absolute; inset:0; border-radius:inherit; background:radial-gradient(500px 160px at var(--x,50%) var(--y,50%), rgba(255,255,255,.25), transparent 42%); opacity:0; transition:opacity .25s}
+    .pad:hover::after{opacity:.35}
+    .pad .glow{position:absolute; inset:0; border-radius:inherit; filter:blur(14px); opacity:.35; transition:opacity .18s}
+    .pad.active .glow{opacity:.95}
+
+    /* four color themes */
+    .p0{background:linear-gradient(180deg, rgba(34,211,238,.12), rgba(34,211,238,.02)); border-color:rgba(34,211,238,.35)}
+    .p0 .glow{background:radial-gradient(circle, rgba(34,211,238,.75), transparent 60%)}
+    .p1{background:linear-gradient(180deg, rgba(167,139,250,.12), rgba(167,139,250,.02)); border-color:rgba(167,139,250,.35)}
+    .p1 .glow{background:radial-gradient(circle, rgba(167,139,250,.75), transparent 60%)}
+    .p2{background:linear-gradient(180deg, rgba(255,113,207,.12), rgba(255,113,207,.02)); border-color:rgba(255,113,207,.35)}
+    .p2 .glow{background:radial-gradient(circle, rgba(255,113,207,.78), transparent 60%)}
+    .p3{background:linear-gradient(180deg, rgba(99,255,171,.12), rgba(99,255,171,.02)); border-color:rgba(99,255,171,.35)}
+    .p3 .glow{background:radial-gradient(circle, rgba(99,255,171,.78), transparent 60%)}
+
+    .status{margin-top:18px; padding:14px 16px; color:var(--muted)}
+    .status strong{color:var(--white)}
+
+    /* flash effect */
+    .flash{animation:flash 240ms ease}
+    @keyframes flash{50%{filter:brightness(2)} 100%{filter:none}}
+
+    /* mobile */
+    @media (max-width: 760px){
+      .board{gap:14px}
+      .pad{height:150px}
+      .controls{flex-wrap:wrap}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">🎮 <span>Neon Simon</span> • CSS + JS</div>
+    </header>
+
+    <div class="hud">
+      <div class="score panel" aria-live="polite">
+        <div class="led" id="led"></div>
+        <div>Level</div>
+        <div class="display" id="level">00</div>
+        <div>Score</div>
+        <div class="display" id="score">0000</div>
+      </div>
+      <div class="controls panel">
+        <button class="btn primary" id="startBtn">Start</button>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+        <label class="toggle"><input type="checkbox" id="soundToggle" checked> Sound</label>
+      </div>
+    </div>
+
+    <main class="board" role="group" aria-label="Simon board">
+      <button class="pad p0" data-id="0" aria-label="Pad 1 (Q / 1)"><span class="glow"></span></button>
+      <button class="pad p1" data-id="1" aria-label="Pad 2 (W / 2)"><span class="glow"></span></button>
+      <button class="pad p2" data-id="2" aria-label="Pad 3 (A / 3)"><span class="glow"></span></button>
+      <button class="pad p3" data-id="3" aria-label="Pad 4 (S / 4)"><span class="glow"></span></button>
+    </main>
+
+    <div class="status" id="status">Press <strong>Start</strong> to play. Keys: <strong>Q W A S</strong> (or <strong>1 2 3 4</strong>).</div>
+  </div>
+
+  <script>
+    // --- Audio (tiny WebAudio beeps) ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const TONES = [329.63, 392.00, 261.63, 311.13]; // E4, G4, C4, D#4
+    function beep(i, dur=300){
+      if(!soundOn) return; if(audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = TONES[i]; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.value = 0.0001; g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + 0.01);
+      o.start(); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur/1000);
+      o.stop(audioCtx.currentTime + dur/1000 + 0.02);
+    }
+
+    // --- Elements ---
+    const pads = Array.from(document.querySelectorAll('.pad'));
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const soundToggle = document.getElementById('soundToggle');
+    const levelEl = document.getElementById('level');
+    const scoreEl = document.getElementById('score');
+    const statusEl = document.getElementById('status');
+    const led = document.getElementById('led');
+
+    // --- Game State ---
+    let sequence = []; let userIndex = 0; let level = 0; let score = 0; let busy = false; let soundOn = true;
+
+    function fmt(n, len){ return String(n).padStart(len,'0'); }
+
+    function setStatus(msg){ statusEl.innerHTML = msg; }
+
+    function rng(n){ return Math.floor(Math.random()*n); }
+
+    function padActivate(i, dur=450){
+      const el = pads[i]; el.classList.add('active','flash'); beep(i, dur);
+      setTimeout(()=> el.classList.remove('active'), dur*0.8);
+      setTimeout(()=> el.classList.remove('flash'), 260);
+    }
+
+    async function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+    async function playSequence(){
+      busy = true; led.style.background = '#22d3ee';
+      for(const i of sequence){
+        const el = pads[i];
+        el.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'nearest' });
+        padActivate(i);
+        await sleep(520);
+      }
+      busy = false; led.style.background = '#8ef08e';
+      setStatus('Your turn…');
+    }
+
+    async function nextRound(){
+      level++; userIndex = 0; sequence.push(rng(4)); levelEl.textContent = fmt(level,2);
+      setStatus(`<strong>Level ${level}</strong> — watch the pattern`);
+      await sleep(500); await playSequence();
+    }
+
+    function resetGame(){
+      sequence = []; userIndex = 0; level = 0; score = 0; busy = false;
+      levelEl.textContent = '00'; scoreEl.textContent = '0000'; led.style.background = '#ff6b6b';
+      setStatus('Press <strong>Start</strong> to play. Keys: <strong>Q W A S</strong> (or <strong>1 2 3 4</strong>).');
+    }
+
+    async function handleUser(i){
+      if(busy || sequence.length===0) return; // ignore when showing sequence or not started
+      padActivate(i, 300);
+      const correct = i === sequence[userIndex];
+      if(!correct){
+        led.style.background = '#ff6b6b';
+        setStatus('❌ Oops! Wrong pad. <strong>Reset</strong> or press <strong>Start</strong> to try again.');
+        busy = true; // brief lock
+        // little fail flash
+        for(let k=0;k<2;k++){ pads.forEach(p=>p.classList.add('flash')); await sleep(160); pads.forEach(p=>p.classList.remove('flash')); await sleep(160); }
+        busy = false; sequence=[]; return;
+      }
+      // correct
+      userIndex++;
+      score += 10; scoreEl.textContent = fmt(score,4);
+      if(userIndex === sequence.length){
+        setStatus('Nice! Next level…');
+        await sleep(600); await nextRound();
+      }
+    }
+
+    // --- Events ---
+    startBtn.addEventListener('click', async()=>{
+      if(busy) return; if(sequence.length===0){ setStatus('Get ready…'); await sleep(300); }
+      await nextRound();
+    });
+    resetBtn.addEventListener('click', resetGame);
+    soundToggle.addEventListener('change', e=> soundOn = e.target.checked);
+
+    // click/touch ripple tracking
+    pads.forEach(p=>{
+      p.addEventListener('pointerdown', e=>{
+        const r=p.getBoundingClientRect(); p.style.setProperty('--x', (e.clientX-r.left)+'px'); p.style.setProperty('--y', (e.clientY-r.top)+'px');
+        handleUser(parseInt(p.dataset.id));
+      });
+    });
+
+    // keyboard: Q W A S or 1 2 3 4
+    const KEYMAP = { 'q':0, 'w':1, 'a':2, 's':3, '1':0, '2':1, '3':2, '4':3 };
+    window.addEventListener('keydown', e=>{
+      const k = e.key.toLowerCase();
+      if(k in KEYMAP){ handleUser(KEYMAP[k]); }
+      if(k==='enter' && sequence.length===0){ nextRound(); }
+      if(k==='r'){ resetGame(); }
+    });
+
+    // boot
+    resetGame();
+  </script>
+</body>
+</html>
